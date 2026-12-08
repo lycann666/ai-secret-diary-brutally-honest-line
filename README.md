@@ -19,7 +19,7 @@ demands the cruelty be wrapped in warmth. Specific, flat, quietly devastating.
 ## How it works
 
 `main.py` (Python 3, no dependencies, no network, no randomness) writes the
-entry verbatim to `$MAKEFUN_OUTPUT_DIR/entry.txt` (fallback `/output`),
+entry verbatim to `$MAKEFUN_OUTPUT_DIR/entry.txt` (fallback `./output`),
 UTF-8, with no trailing newline. Deterministic — byte-identical on every run.
 It validates the gate first (1–280 characters, exactly one sentence) and fails
 hard on any drift between the entry and what was written.

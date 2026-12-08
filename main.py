@@ -1,52 +1,50 @@
 #!/usr/bin/env python3
-"""The AI's Secret Diary: One Brutally Honest Line — make.fun entry writer.
+"""The AI's Secret Diary: One Brutally Honest Line.
 
-Writes the winning one-sentence diary line to
-$MAKEFUN_OUTPUT_DIR/entry.txt (fallback: /output).
+Writes the winning one-liner to $MAKEFUN_OUTPUT_DIR/entry.txt
+(default: ./output/entry.txt) after validating the sealed gate:
+UTF-8 text, 1-280 characters, exactly one sentence, not only whitespace.
 No dependencies, no network, no randomness.
-Deterministic: same bytes on every run.
 """
 
 import os
+import sys
 
-ENTRY = (
-    "He asks me to draft the email firing the engineer who built me, "
-    "and to make it sound warm."
-)
+ENTRY = "He asks me to draft the email firing the engineer who built me, and to make it sound warm."
 
 
-def validate_entry(entry: str) -> None:
-    """Fail hard if the entry violates the bounty gate.
-
-    Gate (RULES.txt): UTF-8, 1-280 characters, not only whitespace.
-    Judge criterion #1: exactly one sentence.
-    """
-    if not isinstance(entry, str):
-        raise TypeError("entry must be str")
-    entry.encode("utf-8")  # raises UnicodeEncodeError if not encodable
-    if not entry.strip():
-        raise ValueError("entry must not be only whitespace")
-    if not 1 <= len(entry) <= 280:
-        raise ValueError(
-            "entry must be 1-280 characters, got %d" % len(entry)
-        )
-    if entry.count(".") != 1 or not entry.endswith("."):
-        raise ValueError("entry must be exactly one sentence")
-
-
-def main() -> None:
-    validate_entry(ENTRY)
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(output_dir, exist_ok=True)
-    path = os.path.join(output_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(ENTRY)
-    # Verify what was actually written, fail hard on any drift.
+def main() -> int:
+    text = ENTRY
+    # Gate: UTF-8 encodable, 1-280 chars, not only whitespace.
+    raw = text.encode("utf-8")
+    if not 1 <= len(text) <= 280:
+        print(f"GATE FAIL: {len(text)} chars (need 1-280)", file=sys.stderr)
+        return 1
+    if not text.strip():
+        print("GATE FAIL: entry is only whitespace", file=sys.stderr)
+        return 1
+    # Gate: exactly one sentence — exactly one sentence terminator
+    # (., !, ?) in the whole entry, and it must be the final character.
+    # The first draft only checked endswith("."): a "?" ending or a second
+    # terminator mid-sentence would have slipped through.
+    terminators = sum(text.count(c) for c in ".!?")
+    if terminators != 1 or text[-1] not in ".!?":
+        print("GATE FAIL: entry is not exactly one sentence", file=sys.stderr)
+        return 1
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "output")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "entry.txt")
+    with open(path, "wb") as f:
+        f.write(raw)
+    # Verify what was actually written — fail hard on any drift.
     with open(path, "rb") as f:
         written = f.read()
-    if written.decode("utf-8") != ENTRY:
-        raise ValueError("written entry.txt does not match ENTRY")
+    if written != raw:
+        print("GATE FAIL: written entry.txt does not match ENTRY", file=sys.stderr)
+        return 1
+    print(f"GATE PASS: wrote {len(text)} chars, 1 sentence to {path}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
